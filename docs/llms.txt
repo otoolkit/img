@@ -1,0 +1,45 @@
+# imgToolbox llms.txt
+
+> Docker/Podman/ctr 镜像管理工具箱（Bash 3.2+，基于 shellkit），离线可用：改名、导入导出、批量改名/推送/打标、仓库管理、清理。
+> 本地入口 `./bin/imgtoolbox`；本文件的本地副本 `./bin/imgtoolbox llms`；站点 https://yi-nology.github.io/imgtoolbox/ ；源码 https://github.com/yi-nology/imgtoolbox
+
+## 给 AI 使用者的核心约定（先读这段）
+
+- **退出码即接口**：`0` 成功；`1` 一般错误（含批量操作部分失败）；`2` 用法错（未知命令/动作、缺参数）；`3` 前置不满足（缺 docker/podman、非 TTY 进交互）；`124` 网络操作超时（`IMG_NET_TIMEOUT`，默认 60s）。
+- **stdout 只有数据，日志全在 stderr**。要解析就抓 stdout；`[INFO] [OK] [WARN] [ERROR]` 前缀的都在 stderr。
+- **危险动作默认演练**：`batch rename|push|tag`、`img prune`、`clean` 只打印「将要做什么」，加 `--apply` 才真执行。给用户执行破坏性操作前先跑一遍演练。
+- **交互菜单需要 TTY**：无参数启动在非 TTY 下返回 `3`。AI/脚本一律用子命令，不要走菜单。
+- **配置优先级**：显式参数 > 环境变量 > `config` 文件 > 内置默认值（`IMG_NET_TIMEOUT`、`IMG_RT_CMD` 等）。
+- **网络操作有界**：`push/pull/search/login` 统一走 `IMG_NET_TIMEOUT` 超时（默认 60 秒），超时 rc=124 并报 `[ERROR] 网络操作超时`。
+- **子命令帮助**：`imgtoolbox <cmd> -h` 或 `imgtoolbox help <cmd>` 打印单命令用法；`imgtoolbox --help` 打印全部命令。
+
+## 命令速览（9 个）
+
+| 命令 | 动作 | 关键选项 | 风险 |
+|---|---|---|---|
+| `img` | `list` `info` `rename` `rm` `prune` `pull` `push` `search` `history` `dangling` | `-j/--json`、`--apply`(prune) | medium |
+| `io` | `export` `import` `save` `load` | — | low |
+| `batch` | `rename` `push` `tag` | `--apply` `-a` | high（默认演练） |
+| `reg` | `login` `logout` `push` `pull` `mirror` `list` | — | medium |
+| `clean` | `dangling`（默认演练） | `--apply` | high |
+| `cheat` | `all` `img` `io` `batch` `reg` | — | low |
+| `doctor` | 运行时/工具链自检 | — | low |
+| `llms` | 打印本文件（AI 参考） | — | low |
+| `version` | 版本信息 | — | low |
+
+## 常见任务 → 命令
+
+- **列镜像 / 详情**：`imgtoolbox img list [过滤词]`；`imgtoolbox img info nginx:latest`（`-j` 机器可读）
+- **改名**：单个 `imgtoolbox img rename old:new reg.example.com/app:v1`；批量先演练 `imgtoolbox batch rename "old-" "new-"` 再 `--apply`
+- **导入导出**：`imgtoolbox io export nginx:latest /tmp/n.tar` → `imgtoolbox io import /tmp/n.tar nginx:v1`
+- **清理悬空**：`imgtoolbox clean dangling`（演练）→ `--apply` 真删；或 `imgtoolbox img prune --apply`
+- **仓库**：`imgtoolbox reg list`；登录 `reg login`；推送 `reg push <image>`
+- **排障**：`imgtoolbox doctor` 看运行时与工具链；`imgtoolbox cheat all` 离线速查
+
+## 退出码示例
+
+```bash
+imgtoolbox img nosuchaction; echo $?    # 2 —— 未知动作
+imgtoolbox </dev/null; echo $?           # 3 —— 非 TTY 进交互
+IMG_NET_TIMEOUT=1 imgtoolbox img push x # 124 —— 网络超时
+```

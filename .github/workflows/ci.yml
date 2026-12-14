@@ -1,0 +1,73 @@
+# CI：测试 + 静态检查 + 文档一致性守卫
+# 触发：push / PR 到 main
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Bash version
+        run: bash --version
+
+      - name: Syntax check
+        run: |
+          set -euo pipefail
+          for f in bin/* lib/*.sh commands/*.sh tests/*.sh; do
+            [ -f "$f" ] || continue
+            bash -n "$f"
+          done
+
+      - name: Shellcheck
+        run: |
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck -S warning -x bin/*imgtoolbox lib/*.sh commands/*.sh tests/*.sh
+          else
+            echo "shellcheck not installed, skipping"
+          fi
+
+      - name: Run tests
+        run: make test
+
+      - name: Smoke — help / version / doctor
+        run: |
+          set -euo pipefail
+          ./bin/imgtoolbox --help >/dev/null
+          ./bin/imgtoolbox version
+          ./bin/imgtoolbox img -h >/dev/null
+          ./bin/imgtoolbox doctor || true
+
+      - name: Docs consistency (site badge == VERSION, llms count == --help)
+        run: |
+          set -euo pipefail
+          # 站点徽章是写死的数字，发版漏改会让页面看着「没更新」（k8stoolbox 踩过）
+          badge=$(grep -oE '<b>v[0-9]+\.[0-9]+\.[0-9]+</b>' docs/index.html | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          ver=$(tr -d '[:space:]' < VERSION)
+          if [ "$badge" != "$ver" ]; then
+            echo "site badge v$badge != VERSION $ver"
+            exit 1
+          fi
+          echo "site badge v$badge == VERSION $ver"
+          # llms 标题的命令数必须等于 --help 实际值（数字写死会随加命令漂移）
+          h=$(./bin/imgtoolbox --help | awk '/^Commands:/{f=1;next}/^Options:/{f=0}f&&/^  [a-z]/' | wc -l | tr -d ' ')
+          l=$(sed -n 's/.*命令速览（\([0-9][0-9]*\) 个）.*/\1/p' docs/llms.txt)
+          if [ "$h" != "$l" ]; then
+            echo "llms heading $l != --help count $h"
+            exit 1
+          fi
+          echo "llms heading $l == --help count $h"
