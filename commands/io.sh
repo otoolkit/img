@@ -24,7 +24,7 @@ cmd_io() {
       return $?
       ;;
     *)
-      log_error "未知动作: $__action（可用: export|import|save|load）"
+      log_error "未知动作: ${__action}（可用: export|import|save|load）"
       return "$SK_USAGE"
       ;;
   esac

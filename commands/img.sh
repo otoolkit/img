@@ -68,7 +68,7 @@ cmd_img() {
       return $?
       ;;
     *)
-      log_error "未知动作: $__action（可用: list|info|rename|rm|prune|pull|push|search|history|dangling）"
+      log_error "未知动作: ${__action}（可用: list|info|rename|rm|prune|pull|push|search|history|dangling）"
       return "$SK_USAGE"
       ;;
   esac

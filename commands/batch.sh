@@ -35,7 +35,7 @@ cmd_batch() {
       return "$SK_USAGE"
       ;;
     *)
-      log_error "未知动作: $__action（可用: rename|push|tag）"
+      log_error "未知动作: ${__action}（可用: rename|push|tag）"
       return "$SK_USAGE"
       ;;
   esac

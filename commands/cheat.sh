@@ -74,7 +74,7 @@ imgtoolbox reg mirror set https://mirror.example.com
 HEOF
       ;;
     *)
-      log_error "未知主题: $__topic（可用: all|img|io|batch|reg）"
+      log_error "未知主题: ${__topic}（可用: all|img|io|batch|reg）"
       return "$SK_USAGE"
       ;;
   esac

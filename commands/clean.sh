@@ -56,7 +56,7 @@ cmd_clean() {
       return $?
       ;;
     *)
-      log_error "未知动作: $__action（可用: dangling|unused|volumes|all）"
+      log_error "未知动作: ${__action}（可用: dangling|unused|volumes|all）"
       return "$SK_USAGE"
       ;;
   esac

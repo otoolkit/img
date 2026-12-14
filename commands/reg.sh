@@ -40,7 +40,7 @@ cmd_reg() {
       return $?
       ;;
     *)
-      log_error "未知动作: $__action（可用: login|logout|push|pull|mirror|list）"
+      log_error "未知动作: ${__action}（可用: login|logout|push|pull|mirror|list）"
       return "$SK_USAGE"
       ;;
   esac

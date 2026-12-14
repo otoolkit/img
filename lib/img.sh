@@ -538,7 +538,7 @@ reg_mirror() {
       printf '%s\n' "  location = \"$__url\""
       ;;
     *)
-      log_error "未知动作: $__action（可用: show|set）"
+      log_error "未知动作: ${__action}（可用: show|set）"
       return "$SK_USAGE"
       ;;
   esac
