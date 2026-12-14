@@ -10,7 +10,8 @@ cmd_batch() {
   app_conf_load || return $?
   img_detect_runtime || return $?
 
-  __action=${SK_OPTS_LEFT[0]:-list}
+  # 无参默认不再伪装成不存在的 "list"（issue#1 顺带）：直接打印用法
+  __action=${SK_OPTS_LEFT[0]:-}
 
   case "$__action" in
     rename)
@@ -28,6 +29,10 @@ cmd_batch() {
       __prefix=${SK_OPTS_LEFT[1]:-}
       batch_tag "$__prefix" "$__apply"
       return $?
+      ;;
+    "")
+      help_batch
+      return "$SK_USAGE"
       ;;
     *)
       log_error "未知动作: $__action（可用: rename|push|tag）"
