@@ -1,0 +1,11 @@
+# imgtoolbox 配置模板（cp config.example config）
+# 优先级：显式参数 > 环境变量 > 本文件 > 内置默认值
+
+# 运行时：docker | podman | ctr（默认自动探测）
+#IMG_RT_CMD=docker
+
+# 网络操作超时秒数（push/pull/search/login；超时 rc=124）
+IMG_NET_TIMEOUT=60
+
+# 仓库镜像源（可选，docker config mirror）
+#IMG_REGISTRY_MIRROR=https://mirror.example.com
