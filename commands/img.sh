@@ -84,8 +84,8 @@ imgtoolbox img — 镜像管理
 动作:
   list       列出镜像（可选过滤词）
   info       镜像详情
-  rename     镜像改名/打标签（rename <src> <dst>）
-  rm         删除镜像
+  rename     镜像改名（建新标签并移除旧标签；rename <src> <dst>）
+  rm         删除镜像（显式指定即删，同 docker rmi）
   prune      清理悬空镜像（默认演练，--apply 才删）
   pull       拉取镜像
   push       推送镜像
@@ -99,8 +99,8 @@ imgtoolbox img — 镜像管理
 示例:
   imgtoolbox img list                    # 列出所有镜像
   imgtoolbox img list nginx              # 过滤
-  imgtoolbox img rename nginx:latest registry.example.com/nginx:v1
-  imgtoolbox img rm nginx:old
+  imgtoolbox img rename nginx:latest registry.example.com/nginx:v1  # 改名（旧标签移除）
+  imgtoolbox img rm nginx:old            # 删除
   imgtoolbox img dangling                # 看悬空镜像
 HEOF
 }

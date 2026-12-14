@@ -2,6 +2,21 @@
 #
 # interactive.sh —— imgtoolbox 交互式前端
 
+# _itb_on_int —— 菜单里的 Ctrl-C
+#   - 提示符处：bash 3.2 的 read 带 trap 会被重启（清屏重绘、静默），
+#     所以这里回显「已取消」并按 130 退出（与 k8stoolbox#15 的取舍一致）
+#   - 命令执行期（_ITB_IN_CMD=1）：只中止当前命令，回菜单
+_itb_on_int() {
+  if [ "${_ITB_IN_CMD:-0}" = "1" ]; then
+    printf '\n'
+    log_warn "已取消当前命令（Ctrl-C）"
+    return 0
+  fi
+  printf '\n'
+  log_warn "已取消（Ctrl-C），退出"
+  exit 130
+}
+
 itb_interactive() {
   if [ ! -t 0 ]; then
     log_error "交互模式需要终端。直接执行请指定子命令"
@@ -9,6 +24,7 @@ itb_interactive() {
   fi
 
   app_conf_load || true
+  trap _itb_on_int INT
 
   local __choice="" __rc=0
   while :; do
@@ -158,8 +174,11 @@ _itb_run_interactive() {
   # 调用 handler
   local __fn=""
   __fn=$(itb_cmd_get "$__name" handler) || return "$?"
+  # 命令执行期标记：Ctrl-C 只中止当前命令（见 _itb_on_int）
+  _ITB_IN_CMD=1
   # shellcheck disable=SC2086
   "$__fn" $__args || __drc=$?
+  _ITB_IN_CMD=0
   if [ "$__drc" -eq 0 ]; then
     log_ok "$__name 完成"
   else

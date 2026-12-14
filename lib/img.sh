@@ -155,8 +155,10 @@ img_info() {
   img_cmd inspect "$__img" 2>/dev/null
 }
 
-# img_rename SRC DST —— 镜像改名/打标签
+# img_rename SRC DST —— 镜像改名
 # SRC 和 DST 格式：registry/repo:tag 或 repo:tag
+# 语义是「改名」：新标签建好后移除旧标签；旧标签被容器占用导致 rmi 失败时
+# 保留旧标签并告警（镜像内容不受影响），不算改名失败。
 img_rename() {
   local __src=${1:-} __dst=${2:-}
   img_need_rt || return $?
@@ -164,30 +166,33 @@ img_rename() {
     log_error "用法: imgtoolbox img rename <src> <dst>"
     return "$SK_USAGE"
   fi
-  log_info "改名: $__src → $__dst"
-  if img_cmd tag "$__src" "$__dst"; then
-    log_ok "已改名: $__dst"
-    printf '%s\n' "$__dst"
+  if [ "$__src" = "$__dst" ]; then
+    log_warn "源与目标相同: ${__src}"
     return 0
   fi
-  log_error "改名失败"
-  return "$SK_ERR"
+  log_info "改名: $__src → $__dst"
+  if ! img_cmd tag "$__src" "$__dst"; then
+    log_error "改名失败"
+    return "$SK_ERR"
+  fi
+  if ! img_cmd rmi "$__src" >/dev/null 2>&1; then
+    log_warn "旧标签未能移除（可能被容器占用）: ${__src}"
+  fi
+  log_ok "已改名: $__dst"
+  printf '%s\n' "$__dst"
+  return 0
 }
 
-# img_rm IMAGE —— 删除镜像（需要确认）
+# img_rm IMAGE —— 删除镜像（显式指定即删；与 docker rmi 一致，不需要 --apply）
 img_rm() {
-  local __img=${1:-} __force=${2:-}
+  local __img=${1:-}
   img_need_rt || return $?
   if [ -z "$__img" ]; then
-    log_error "用法: imgtoolbox img rm <image> [--force]"
+    log_error "用法: imgtoolbox img rm <image>"
     return "$SK_USAGE"
   fi
   log_info "删除镜像: $__img"
-  if [ -n "$__force" ]; then
-    img_cmd rmi "$__img"
-  else
-    img_cmd rmi "$__img"
-  fi
+  img_cmd rmi "$__img"
 }
 
 # img_prune —— 清理悬空镜像
@@ -208,8 +213,8 @@ img_export() {
     return "$SK_USAGE"
   fi
   log_info "导出 $__img → $__out"
-  # 导出失败时清理残留的不完整文件
-  trap_push "rm -f '$__out'"
+  # 导出失败时清理残留的不完整文件。这里直接删而不是 trap_push：
+  # 本工程从不 trap_install（清理栈没安装 ⇒ 注册的钩子不会执行）。
   if img_cmd save -o "$__out" "$__img"; then
     local __size=""
     __size=$(wc -c <"$__out" | tr -d ' ')
@@ -217,13 +222,14 @@ img_export() {
     printf '%s\n' "$__out"
     return 0
   fi
+  rm -f "$__out" 2>/dev/null || true
   log_error "导出失败"
   return "$SK_ERR"
 }
 
-# img_import INPUT [TAG] —— 导入镜像
+# img_import INPUT [TAG] —— 导入镜像；给了 TAG 就导入后打上该标签
 img_import() {
-  local __in=${1:-} __tag=${2:-}
+  local __in=${1:-} __tag=${2:-} __out="" __loaded=""
   img_need_rt || return $?
   if [ -z "$__in" ]; then
     log_error "用法: imgtoolbox io import <input.tar> [tag]"
@@ -234,12 +240,31 @@ img_import() {
     return "$SK_PRECOND"
   fi
   log_info "导入 $__in"
-  if img_cmd load -i "$__in"; then
-    log_ok "已导入"
+  # 运行时输出走 stderr（stdout 只留数据）；同时解析 "Loaded image: ref"
+  # 以便应用调用方要求的 [tag]（help/示例承诺 io import <tar> <tag>）
+  if ! __out=$(img_cmd load -i "$__in" 2>&1); then
+    [ -n "$__out" ] && printf '%s\n' "$__out" >&2
+    log_error "导入失败"
+    return "$SK_ERR"
+  fi
+  [ -n "$__out" ] && printf '%s\n' "$__out" >&2
+  __loaded=$(printf '%s\n' "$__out" | sed -n 's/^Loaded image: //p' | tail -1)
+  if [ -n "$__tag" ]; then
+    if [ -z "$__loaded" ]; then
+      log_error "已导入但无法确定镜像引用，未打标签: ${__tag}（可用 img list 查看后 rename）"
+      return "$SK_ERR"
+    fi
+    if ! img_cmd tag "$__loaded" "$__tag"; then
+      log_error "导入成功但打标签失败: ${__loaded} → ${__tag}"
+      return "$SK_ERR"
+    fi
+    log_ok "已导入并打标签: $__tag"
+    printf '%s\n' "$__tag"
     return 0
   fi
-  log_error "导入失败"
-  return "$SK_ERR"
+  log_ok "已导入"
+  [ -n "$__loaded" ] && printf '%s\n' "$__loaded"
+  return 0
 }
 
 # ---------- 批量操作 ----------
@@ -271,10 +296,16 @@ batch_rename() {
     __ref=$(printf '%s\n' "$__line" | awk '{print $1}')
     case "$__ref" in
       *"$__pattern"*)
-        __new=$(printf '%s' "$__ref" | sed "s|$__pattern|$__replace|g")
+        # 字面替换（img_replace_all），不走 sed：模式里的 . 会被当正则
+        # （itb-axb-itb-a.b 被改成 itb-c.d-itb-c.d），替换里的 & 会被展开。
+        __new=$(img_replace_all "$__ref" "$__pattern" "$__replace")
         __n=$((__n + 1))
         if [ -n "$__apply" ]; then
           if img_cmd tag "$__ref" "$__new"; then
+            # 改名语义：旧标签移除；旧标签被容器占用时保留并告警
+            if ! img_cmd rmi "$__ref" >/dev/null 2>&1; then
+              log_warn "旧标签未能移除（可能被容器占用）: ${__ref}"
+            fi
             __renamed=$((__renamed + 1))
             log_info "改名: $__ref → $__new"
           else
@@ -310,6 +341,7 @@ batch_push() {
     log_error "用法: imgtoolbox batch push <registry-prefix> [--apply]"
     return "$SK_USAGE"
   fi
+  __prefix=${__prefix%/} # 尾斜杠归一化（否则拼出 registry//repo 目标）
 
   log_section "批量推送"
   printf '  目标: %s\n\n' "$__prefix"
@@ -319,21 +351,17 @@ batch_push() {
     [ -z "$__line" ] && continue
     case "$__line" in REPOSITORY*) continue ;; esac
     # 第一列已是 repo:tag（issue#1：字段错位 + __apply/__dry 反接）
-    local __ref __repo __target
+    local __ref __target
     __ref=$(printf '%s\n' "$__line" | awk '{print $1}')
-    __repo=${__ref%:*}
-    # 只推本地镜像（不含 registry 前缀的）
-    case "$__repo" in
-      */*)
-        case "$__repo" in
-          registry.*|*.io|*.com|*.cn) continue ;;  # 已有 registry 前缀，跳过
-        esac
-        ;;
-    esac
+    # 已带 registry 前缀（含 host:port 形式）的引用跳过：再拼前缀会造出
+    # localhost:5001/localhost:5001/... 这种双重前缀（10.10.10.253:50080 同样）
+    if img_ref_has_registry "$__ref"; then
+      continue
+    fi
     __target="$__prefix/$__ref"
     __n=$((__n + 1))
     if [ -n "$__apply" ]; then
-      if img_cmd tag "$__ref" "$__target" && img_cmd push "$__target"; then
+      if img_cmd tag "$__ref" "$__target" && img_cmd push "$__target" >&2; then
         __pushed=$((__pushed + 1))
         log_info "推送: $__ref → $__target"
       else
@@ -366,6 +394,7 @@ batch_tag() {
     log_error "用法: imgtoolbox batch tag <registry-prefix> [--apply]"
     return "$SK_USAGE"
   fi
+  __prefix=${__prefix%/} # 尾斜杠归一化
 
   log_section "批量打标签"
   printf '  目标: %s\n\n' "$__prefix"
@@ -377,6 +406,10 @@ batch_tag() {
     # 第一列已是 repo:tag（issue#1：字段错位 + __apply/__dry 反接）
     local __ref __target
     __ref=$(printf '%s\n' "$__line" | awk '{print $1}')
+    # 同 batch push：已带 registry 前缀（含 host:port）的引用不再重复拼前缀
+    if img_ref_has_registry "$__ref"; then
+      continue
+    fi
     __target="$__prefix/$__ref"
     __n=$((__n + 1))
     if [ -n "$__apply" ]; then
@@ -416,9 +449,9 @@ reg_login() {
   fi
   log_info "登录: $__server"
   if [ -n "$__user" ] && [ -n "$__pass" ]; then
-    printf '%s' "$__pass" | img_cmd login "$__server" -u "$__user" --password-stdin
+    printf '%s' "$__pass" | img_cmd login "$__server" -u "$__user" --password-stdin >&2
   else
-    img_cmd login "$__server"
+    img_cmd login "$__server" >&2
   fi
 }
 
@@ -427,9 +460,9 @@ reg_logout() {
   local __server=${1:-}
   img_need_rt || return $?
   if [ -n "$__server" ]; then
-    img_cmd logout "$__server"
+    img_cmd logout "$__server" >&2
   else
-    img_cmd logout
+    img_cmd logout >&2
   fi
 }
 
@@ -442,8 +475,8 @@ reg_push() {
     return "$SK_USAGE"
   fi
   log_info "推送: $__img"
-  # 网络操作，失败重试 3 次
-  retry 3 img_cmd push "$__img"
+  # 网络操作，失败重试 3 次；运行时进度走 stderr（stdout 保持 data）
+  retry 3 img_cmd push "$__img" >&2
 }
 
 # reg_pull IMAGE —— 拉取镜像
@@ -455,8 +488,8 @@ reg_pull() {
     return "$SK_USAGE"
   fi
   log_info "拉取: $__img"
-  # 网络操作，失败重试 3 次
-  retry 3 img_cmd pull "$__img"
+  # 网络操作，失败重试 3 次；运行时进度走 stderr（stdout 保持 data）
+  retry 3 img_cmd pull "$__img" >&2
 }
 
 # reg_mirror [ACTION] [URL] —— 仓库镜像/换源
@@ -519,12 +552,12 @@ reg_list() {
     # 从 docker config 读
     if [ -f "${HOME}/.docker/config.json" ]; then
       log_info "docker config:"
-      grep -o '"[^"]*"' "${HOME}/.docker/config.json" 2>/dev/null | grep -v '^\s*$' | head -20
+      grep -o '"[^"]*"' "${HOME}/.docker/config.json" 2>/dev/null | tr -d '"' | head -20
     fi
   elif [ "$IMG_RT" = "podman" ]; then
     if [ -f "${HOME}/.config/containers/auth.json" ]; then
       log_info "podman auth:"
-      grep -o '"[^"]*"' "${HOME}/.config/containers/auth.json" 2>/dev/null | head -20
+      grep -o '"[^"]*"' "${HOME}/.config/containers/auth.json" 2>/dev/null | tr -d '"' | head -20
     fi
   fi
   local __mirror=""
@@ -558,6 +591,71 @@ clean_volumes() {
 
 # ---------- 工具 ----------
 
+# img_ref_has_registry REF —— 引用首段是否 registry（docker 判定规则：
+# 含 . 或 : 或等于 localhost）。tuxbuddy/manage 这种 Hub 命名空间不算。
+img_ref_has_registry() {
+  local __ref=${1:-} __first=""
+  case "$__ref" in
+    */*) ;;
+    *) return 1 ;;
+  esac
+  __first=${__ref%%/*}
+  case "$__first" in
+    localhost | *.* | *:*) return 0 ;;
+  esac
+  return 1
+}
+
+# img_replace_all STR PATTERN REPLACE —— 字面（非正则）全局替换，stdout
+# bash 3.2 兼容：模式加引号后按字面匹配，${s%%pat*} 取首个匹配前的前缀。
+img_replace_all() {
+  local __s=${1:-} __p=${2:-} __r=${3:-} __out="" __head=""
+  if [ -z "$__p" ]; then
+    printf '%s' "$__s"
+    return 0
+  fi
+  while :; do
+    case "$__s" in
+      *"$__p"*)
+        __head=${__s%%"$__p"*}
+        __out="$__out$__head$__r"
+        __s=${__s#*"$__p"}
+        ;;
+      *)
+        __out="$__out$__s"
+        break
+        ;;
+    esac
+  done
+  printf '%s' "$__out"
+}
+
+# img_unused_images —— 未被任何容器（含已停止）引用的镜像（预览用）
+# 输出格式同 img_list（REPOSITORY:TAG ID SIZE，无表头）
+img_unused_images() {
+  local __used="" __line="" __id=""
+  img_need_rt || return $?
+  __used=$(img_cmd ps -aq 2>/dev/null | while IFS= read -r __c; do
+    [ -n "$__c" ] || continue
+    img_cmd inspect --format '{{.Image}}' "$__c" 2>/dev/null
+  done | sed 's/^sha256://')
+  while IFS= read -r __line || [ -n "$__line" ]; do
+    [ -z "$__line" ] && continue
+    case "$__line" in IMAGE*|REPOSITORY*) continue ;; esac
+    __id=$(printf '%s\n' "$__line" | awk '{print $2}')
+    case "$__used" in
+      *"$__id"*) continue ;; # 在用途（容器 Image 是完整 ID，短 ID 是子串）
+    esac
+    printf '%s\n' "$__line"
+  done < <(img_cmd images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}" 2>/dev/null)
+}
+
+# img_dangling_volumes —— 无容器引用的卷（预览用，一行一个）
+img_dangling_volumes() {
+  img_need_rt || return $?
+  img_cmd volume ls -f dangling=true -q 2>/dev/null
+}
+
 # img_search IMAGE —— 搜索镜像
 img_search() {
   local __img=${1:-}
@@ -588,7 +686,7 @@ img_pull() {
     log_error "用法: imgtoolbox img pull <image>"
     return "$SK_USAGE"
   fi
-  img_cmd pull "$__img"
+  img_cmd pull "$__img" >&2
 }
 
 # img_push IMAGE —— 推送镜像
@@ -599,7 +697,7 @@ img_push() {
     log_error "用法: imgtoolbox img push <image>"
     return "$SK_USAGE"
   fi
-  img_cmd push "$__img"
+  img_cmd push "$__img" >&2
 }
 
 # img_dangling —— 列出悬空镜像

@@ -49,9 +49,9 @@ imgtoolbox batch — 批量操作（默认演练，--apply 才执行）
   imgtoolbox batch <动作> [参数] [--apply]
 
 动作:
-  rename     批量改名（batch rename <pattern> <replace>）
-  push       批量推送到仓库（batch push <registry-prefix>）
-  tag        批量打标签（batch tag <registry-prefix>）
+  rename     批量改名（batch rename <pattern> <replace>，旧标签移除）
+  push       批量推送到仓库（batch push <registry-prefix>，只推本地镜像）
+  tag        批量打标签（batch tag <registry-prefix>，只打本地镜像）
 
 示例:
   imgtoolbox batch rename "old-" "new-"

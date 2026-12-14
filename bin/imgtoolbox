@@ -71,4 +71,15 @@ if [ "$#" -ge 2 ]; then
   esac
 fi
 
+# <cmd> <action> -h / --help —— 动作级帮助（动作没有独立 help_*，
+# 回退到命令级说明，至少不让 -h 掉进 cli_opts 报 unknown option）
+if [ "$#" -ge 3 ]; then
+  case "$3" in
+    -h | --help)
+      _itb_help_of "$1" || { log_error "no such command: $1"; exit 2; }
+      exit 0
+      ;;
+  esac
+fi
+
 cli_run "$@"
