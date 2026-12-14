@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>imgtoolbox — Docker/Podman 镜像管理工具箱</title>
+<meta name="description" content="离线可用的容器镜像管理工具箱：镜像改名、导入导出、批量改名/推送/打标、仓库登录/换源、清理。支持 Docker/Podman/nerdctl/ctr。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+<style>
+  :root {
+    --bg: #f6f4ee; --bg2: #efece3; --panel: #fffdf8;
+    --fg: #211f1a; --fg2: #5d574c; --fg3: #8b8375;
+    --accent: #9a5b00; --green: #2e7d44; --red: #b3362a; --warn: #a36200;
+    --border: #ded7c8; --border2: #c6bda9;
+    --code: #1d1b16; --code-fg: #e9e4d7;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Monaco, "Cascadia Code", monospace;
+    --radius: 6px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body {
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;
+    background:var(--bg); color:var(--fg); line-height:1.7;
+    -webkit-font-smoothing:antialiased; font-size:15.5px;
+  }
+  ::selection { background:rgba(46,125,68,.18); }
+  a { color:var(--accent); text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  code,pre,.mono { font-family:var(--mono); }
+  code { background:rgba(46,125,68,.08); border:1px solid rgba(46,125,68,.18); padding:1px 6px; border-radius:4px; font-size:.88em; }
+  pre { background:var(--code); border:1px solid var(--border2); border-radius:var(--radius); padding:16px 20px; overflow-x:auto; font-size:13px; line-height:1.7; color:var(--code-fg); }
+  pre code { background:none; border:none; padding:0; color:inherit; font-size:inherit; }
+  .container { max-width:1040px; margin:0 auto; padding:0 24px; }
+
+  nav { position:sticky; top:0; z-index:100; background:rgba(246,244,238,.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); }
+  .nav-inner { max-width:1040px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; justify-content:space-between; }
+  .logo { font-family:var(--mono); font-weight:700; font-size:15px; color:var(--fg); display:flex; align-items:center; gap:8px; }
+  .logo .dot { width:9px; height:9px; background:var(--accent); }
+  .nav-links { display:flex; gap:20px; font-size:13.5px; }
+  .nav-links a { color:var(--fg2); }
+  .nav-links a:hover { color:var(--fg); text-decoration:none; }
+  .btn { display:inline-flex; align-items:center; gap:6px; padding:7px 16px; border-radius:var(--radius); font-size:13px; font-weight:600; border:1px solid var(--border2); background:var(--panel); color:var(--fg); transition:all .15s; }
+  .btn:hover { border-color:var(--fg2); background:var(--panel); text-decoration:none; }
+  .btn-primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn-primary:hover { background:#7d4800; border-color:#7d4800; }
+
+  .hero { padding:64px 0 40px; }
+  .eyebrow { font-family:var(--mono); font-size:11.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--fg3); margin-bottom:18px; }
+  .hero h1 { font-family:var(--mono); font-size:clamp(32px,5vw,48px); font-weight:800; letter-spacing:-.03em; line-height:1.15; margin-bottom:16px; }
+  .hero h1 .g { color:var(--accent); }
+  .hero p { font-size:16px; color:var(--fg2); max-width:540px; margin-bottom:28px; }
+  .hero-actions { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:28px; }
+  .badges { display:flex; gap:18px; flex-wrap:wrap; margin-bottom:28px; font-family:var(--mono); font-size:12.5px; color:var(--fg3); }
+  .badges b { color:var(--fg); font-weight:600; }
+  .stats { display:flex; gap:28px; flex-wrap:wrap; margin-bottom:48px; font-family:var(--mono); }
+  .stat { display:flex; align-items:baseline; gap:8px; }
+  .stat b { font-size:22px; font-weight:700; color:var(--fg); }
+  .stat span { font-size:12px; color:var(--fg3); letter-spacing:.06em; }
+
+  .term { background:var(--code); border:1px solid var(--border2); border-radius:var(--radius); overflow:hidden; margin-bottom:48px; }
+  .term-bar { display:flex; align-items:center; gap:7px; padding:10px 16px; background:#282520; border-bottom:1px solid #3a3630; }
+  .term-bar i { width:10px; height:10px; border-radius:50%; }
+  .term-bar i:nth-child(1){background:#ff5f57;} .term-bar i:nth-child(2){background:#febc2e;} .term-bar i:nth-child(3){background:#28c840;}
+  .term-bar span { margin-left:8px; font-family:var(--mono); font-size:12px; color:#948b7a; }
+  .term-body { padding:20px 24px; font-family:var(--mono); font-size:13px; line-height:1.75; color:var(--code-fg); overflow-x:auto; }
+  .c { color:#948b7a; } .g { color:#7fc98d; } .b { color:#8ab4e8; } .y { color:#e0b563; } .r { color:#e58a7f; }
+
+  section { padding:56px 0; }
+  .sec-title { font-family:var(--mono); font-size:clamp(22px,3vw,28px); font-weight:750; letter-spacing:-.02em; margin-bottom:8px; }
+  .sec-sub { color:var(--fg2); font-size:15px; margin-bottom:36px; max-width:560px; }
+
+  .feat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .feat-card { background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:20px; }
+  .feat-card h4 { font-family:var(--mono); font-size:13px; font-weight:700; color:var(--accent); margin-bottom:8px; }
+  .feat-card p { font-size:13.5px; color:var(--fg2); line-height:1.65; }
+
+  .steps { max-width:640px; }
+  .step { display:flex; gap:16px; margin-bottom:28px; }
+  .step-num { width:28px; height:28px; border-radius:50%; flex-shrink:0; background:var(--accent); color:#fff; font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; }
+  .step-body { flex:1; }
+  .step-body h4 { font-size:15px; font-weight:700; margin-bottom:4px; }
+  .step-body p { font-size:14px; color:var(--fg2); margin-bottom:10px; }
+
+  .cmd-table { width:100%; border-collapse:collapse; font-size:13.5px; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .cmd-table th { text-align:left; padding:10px 14px; background:var(--bg2); color:var(--fg2); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.04em; border-bottom:1px solid var(--border); }
+  .cmd-table td { padding:10px 14px; border-bottom:1px solid var(--border); }
+  .cmd-table tbody tr:last-child td { border-bottom:none; }
+  .cmd-table tbody tr:hover { background:var(--bg2); }
+  .tag { display:inline-block; font-size:11px; padding:2px 8px; border-radius:4px; font-weight:600; }
+  .tag-low { background:rgba(46,125,68,.1); color:var(--green); }
+  .tag-mid { background:rgba(163,98,0,.1); color:var(--warn); }
+  .tag-high { background:rgba(179,54,42,.1); color:var(--red); }
+
+  .fam-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .fam-card { display:block; padding:20px 22px; border-radius:var(--radius); border:1px solid var(--border); background:var(--panel); color:var(--fg); text-decoration:none; transition:all .15s; }
+  .fam-card:hover { border-color:var(--accent); transform:translateY(-2px); text-decoration:none; }
+  .fam-card .name { font-family:var(--mono); font-weight:700; font-size:15px; margin-bottom:6px; }
+  .fam-card .desc { font-size:13px; color:var(--fg2); line-height:1.5; }
+  .fam-card.now { border-color:var(--accent); background:rgba(154,91,0,.06); }
+  .fam-card.now .name { color:var(--accent); }
+
+  footer { border-top:1px solid var(--border); padding:40px 0; font-size:13px; color:var(--fg3); }
+  .footer-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:32px; margin-bottom:24px; }
+  .foot-label { font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--fg3); margin-bottom:8px; }
+  .footer-grid p { margin-bottom:3px; }
+  footer a { color:var(--fg2); }
+  footer a:hover { color:var(--fg); }
+
+  .back-top { position:fixed; bottom:24px; right:24px; z-index:99; width:40px; height:40px; border-radius:var(--radius); background:var(--panel); border:1px solid var(--border2); color:var(--fg); font-size:16px; cursor:pointer; opacity:0; pointer-events:none; transition:all .2s; display:flex; align-items:center; justify-content:center; }
+  .back-top.show { opacity:1; pointer-events:auto; }
+  .back-top:hover { border-color:var(--fg2); }
+
+  @media(max-width:768px){
+    .feat-grid,.fam-grid,.footer-grid { grid-template-columns:1fr; }
+    .nav-links { display:none; }
+    .hero { padding:48px 0 32px; }
+    section { padding:40px 0; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="logo"><span class="dot"></span>imgtoolbox</div>
+    <div class="nav-links">
+      <a href="#features">特性</a>
+      <a href="#quickstart">安装</a>
+      <a href="#commands">命令</a>
+      <a href="#arch">架构</a>
+      <a href="https://github.com/yi-nology/imgtoolbox">GitHub</a>
+    </div>
+    <a class="btn btn-primary" href="https://github.com/yi-nology/imgtoolbox">Star</a>
+  </div>
+</nav>
+
+<div class="container">
+
+<div class="hero">
+  <div class="eyebrow">offline container image ops toolbox</div>
+  <h1><span class="g">imgtoolbox</span></h1>
+  <p>容器镜像管理工具箱。镜像改名、导入导出、批量改名/推送/打标、仓库登录/换源——一套 shell 覆盖镜像运维。</p>
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="#quickstart">快速开始</a>
+    <a class="btn" href="https://github.com/yi-nology/imgtoolbox">View on GitHub</a>
+    <a class="btn" href="#commands">命令一览</a>
+  </div>
+  <div class="badges">
+    <b>v0.1.0</b>
+    <span>Bash <b>3.2+</b></span>
+    <span>Docker/Podman/nerdctl/ctr</span>
+    <span>Apache-2.0</span>
+    <span>基于 <b>shellkit</b></span>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>8</b><span>子命令</span></div>
+    <div class="stat"><b>4</b><span>运行时</span></div>
+    <div class="stat"><b>0</b><span>外部依赖</span></div>
+    <div class="stat"><b>Apache-2.0</b><span>开源协议</span></div>
+  </div>
+
+  <div class="term">
+    <div class="term-bar"><i></i><i></i><i></i><span>imgtoolbox --help</span></div>
+    <div class="term-body"><span class="ps1">$</span> imgtoolbox --help
+<span class="c">Usage:</span> imgtoolbox [&lt;options&gt;] &lt;command&gt; [&lt;args&gt;]
+
+<span class="c">Commands:</span>
+  <span class="b">batch</span>     批量改名/推送/打标签（默认演练）
+  <span class="b">cheat</span>     离线命令速查卡
+  <span class="b">clean</span>     清理镜像/卷（默认演练）
+  <span class="b">doctor</span>    工具链自检
+  <span class="b">img</span>       镜像管理（list/info/rename/rm/prune/pull/push）
+  <span class="b">io</span>        镜像导入导出（export/import/save/load）
+  <span class="b">reg</span>       仓库管理（login/logout/push/pull/mirror/list）
+  <span class="b">version</span>   版本信息</div>
+  </div>
+</div>
+
+<!-- Features -->
+<section id="features">
+  <div class="eyebrow">01 — features</div>
+  <h2 class="sec-title">为镜像运维而生</h2>
+  <p class="sec-sub">多运行时自动探测、批量操作默认演练、仓库换源一键配置——缺什么明说，不静默降级。</p>
+
+  <div class="feat-grid">
+    <div class="feat-card">
+      <h4>多运行时</h4>
+      <p>自动探测 Docker / Podman / nerdctl / ctr，一套命令跨运行时通用。输出格式统一。</p>
+    </div>
+    <div class="feat-card">
+      <h4>批量操作</h4>
+      <p>批量改名（正则替换）、批量推送（自动打标签）、批量打标。默认演练，--apply 才执行。</p>
+    </div>
+    <div class="feat-card">
+      <h4>导入导出</h4>
+      <p>镜像导出为 tar、从 tar 导入。跨机器搬运镜像的标准流程，无需镜像仓库。</p>
+    </div>
+    <div class="feat-card">
+      <h4>仓库管理</h4>
+      <p>登录/登出、推送/拉取、镜像源配置（mirror）。支持 Docker daemon.json 与 Podman registries.conf。</p>
+    </div>
+    <div class="feat-card">
+      <h4>清理安全</h4>
+      <p>悬空镜像、未使用镜像、未使用卷。全部默认演练，先看会删什么再决定。</p>
+    </div>
+    <div class="feat-card">
+      <h4>为 AI 而设计</h4>
+      <p>--json 机器可读输出；&lt;cmd&gt; --help 每命令有示例；cheat 离线速查。</p>
+    </div>
+  </div>
+</section>
+
+<!-- Quick start -->
+<section id="quickstart">
+  <div class="eyebrow">02 — quick start</div>
+  <h2 class="sec-title">三步上手</h2>
+  <p class="sec-sub">克隆即用，vendor/shellkit 随仓库带上。</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <h4>克隆</h4>
+        <pre><code>git clone https://github.com/yi-nology/imgtoolbox.git
+cd imgtoolbox</code></pre>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <h4>自检</h4>
+        <pre><code>./bin/imgtoolbox doctor</code></pre>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <h4>开跑</h4>
+        <pre><code>./bin/imgtoolbox img list       <span class="c"># 列出镜像</span>
+./bin/imgtoolbox cheat         <span class="c"># 速查卡</span>
+./bin/imgtoolbox img list --json  <span class="c"># 机器可读</span></code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Commands -->
+<section id="commands">
+  <div class="eyebrow">03 — commands</div>
+  <h2 class="sec-title">8 条命令，按场景分组</h2>
+  <p class="sec-sub">风险等级驱动交互确认——high 默认拒绝，clean 默认演练。</p>
+
+  <table class="cmd-table">
+    <thead>
+      <tr><th>组</th><th>命令</th><th>作用</th><th>风险</th></tr>
+    </thead>
+    <tbody>
+      <tr><td rowspan="2">镜像管理</td>
+        <td><code>img</code></td><td>list / info / rename / rm / prune / pull / push / search / history</td>
+        <td><span class="tag tag-mid">medium</span></td></tr>
+      <tr><td><code>io</code></td><td>export / import（镜像与 tar 互转）</td>
+        <td><span class="tag tag-low">low</span></td></tr>
+
+      <tr><td>批量操作</td>
+        <td><code>batch</code></td><td>rename / push / tag（默认演练）</td>
+        <td><span class="tag tag-high">high</span></td></tr>
+
+      <tr><td>仓库管理</td>
+        <td><code>reg</code></td><td>login / logout / push / pull / mirror / list</td>
+        <td><span class="tag tag-mid">medium</span></td></tr>
+
+      <tr><td>清理</td>
+        <td><code>clean</code></td><td>dangling / unused / volumes / all（默认演练）</td>
+        <td><span class="tag tag-high">high</span></td></tr>
+
+      <tr><td rowspan="3">工具</td>
+        <td><code>doctor</code></td><td>工具链自检（运行时/依赖/库/命令）</td>
+        <td><span class="tag tag-low">low</span></td></tr>
+      <tr><td><code>cheat</code></td><td>离线命令速查卡</td><td><span class="tag tag-low">low</span></td></tr>
+      <tr><td><code>version</code></td><td>版本信息（--json）</td><td><span class="tag tag-low">low</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- Architecture -->
+<section id="arch">
+  <div class="eyebrow">04 — architecture</div>
+  <h2 class="sec-title">四层，各认下一层的接口</h2>
+  <p class="sec-sub">img_* / itb_* 是公开 API，破坏性改动升 IMG_API_VERSION。</p>
+
+  <div class="feat-grid">
+    <div class="feat-card">
+      <h4>多运行时探测</h4>
+      <p>docker / podman / nerdctl / ctr 自动探测，统一 img_cmd 入口。输出格式统一为 repo:tag ID SIZE。</p>
+    </div>
+    <div class="feat-card">
+      <h4>默认演练</h4>
+      <p>batch / clean 默认只列计划，--apply 才执行。高危操作双重确认（输入命令名）。</p>
+    </div>
+    <div class="feat-card">
+      <h4>离线优先</h4>
+      <p>不访问外网。只用本机容器运行时。缺工具明确报错，不静默降级。</p>
+    </div>
+  </div>
+</section>
+
+<!-- Family -->
+<section id="family">
+  <div class="eyebrow">05 — family</div>
+  <h2 class="sec-title">同族产品</h2>
+  <p class="sec-sub">同一套 shellkit 架构的离线运维四件套——集群、主机、虚拟机、镜像。</p>
+
+  <div class="fam-grid">
+    <a class="fam-card now" href="https://yi-nology.github.io/imgtoolbox/">
+      <div class="name">imgtoolbox</div>
+      <div class="desc">容器镜像管理 · 批量操作 · 仓库管理</div>
+    </a>
+    <a class="fam-card" href="https://yi-nology.github.io/k8stoolbox/">
+      <div class="name">k8stoolbox</div>
+      <div class="desc">Kubernetes 备份 · 升级 · 巡检 · 排障</div>
+    </a>
+    <a class="fam-card" href="https://yi-nology.github.io/linuxtoolbox/">
+      <div class="name">linuxtoolbox</div>
+      <div class="desc">Linux 主机巡检 · 磁盘 · 备份 · 安全基线</div>
+    </a>
+    <a class="fam-card" href="https://yi-nology.github.io/vmtoolbox/">
+      <div class="name">vmtoolbox</div>
+      <div class="desc">虚拟机生命周期 · 快照 · 迁移 · 巡检</div>
+    </a>
+  </div>
+</section>
+
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <p class="foot-label">产品</p>
+        <p><a href="#features">特性</a> · <a href="#commands">命令</a> · <a href="#quickstart">安装</a></p>
+        <p><a href="https://github.com/yi-nology/imgtoolbox/releases">Releases</a></p>
+      </div>
+      <div>
+        <p class="foot-label">开发者</p>
+        <p><a href="https://github.com/yi-nology/imgtoolbox">GitHub</a></p>
+        <p><a href="https://github.com/yi-nology/shellkit">shellkit</a></p>
+      </div>
+      <div>
+        <p class="foot-label">同族</p>
+        <p><a href="https://yi-nology.github.io/k8stoolbox/">k8stoolbox</a> · <a href="https://yi-nology.github.io/linuxtoolbox/">linuxtoolbox</a></p>
+        <p><a href="https://yi-nology.github.io/vmtoolbox/">vmtoolbox</a> · <a href="https://github.com/yi-nology">yi-nology</a></p>
+      </div>
+    </div>
+    <p>Apache-2.0 · © 2026 yi-nology · 把复杂运维变简单</p>
+  </div>
+</footer>
+
+<button id="backTop" class="back-top" title="回到顶部">↑</button>
+<script>
+const btn = document.getElementById('backTop');
+window.addEventListener('scroll', () => btn.classList.toggle('show', window.scrollY > 400), { passive: true });
+btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+</script>
+
+</body>
+</html>
