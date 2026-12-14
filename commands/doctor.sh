@@ -34,11 +34,14 @@ cmd_doctor() {
     fi
   done
 
-  if [ -r "$IMG_HOME/vendor/shellkit/lib/bootstrap.sh" ]; then
-    printf '[ OK ] vendor/shellkit: %s\n' "$(tr -d '[:space:]' <"$IMG_HOME/vendor/shellkit/VERSION" 2>/dev/null || echo '?')"
+  # shellkit 库（自带 vendor 或查找链命中的共享副本）
+  if [ -n "${SHELLKIT_ROOT:-}" ] && [ -r "$SHELLKIT_ROOT/lib/bootstrap.sh" ]; then
+    printf '[ OK ] shellkit: %s (%s)\n' \
+      "$(tr -d '[:space:]' <"$SHELLKIT_ROOT/VERSION" 2>/dev/null || echo '?')" \
+      "$SHELLKIT_ROOT"
     __ok=$((__ok + 1))
   else
-    printf '[FAIL] vendor/shellkit 缺失\n'
+    printf '[FAIL] shellkit 缺失（SHELLKIT_DIR / vendor / 组装根共享副本都没有）\n'
     __fail=$((__fail + 1))
   fi
 
@@ -76,7 +79,7 @@ imgtoolbox doctor — 工具链自检
 检查项:
   - 容器运行时（docker/podman/nerdctl/ctr）
   - 依赖工具（tar/curl/jq）
-  - vendor/shellkit
+  - shellkit 库完整性（查找链命中的那份）
   - 命令注册表
 
 选项:

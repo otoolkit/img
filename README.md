@@ -34,7 +34,31 @@ Docker/Podman/ctr **镜像管理工具箱**：镜像改名、导入导出、批�
 - **stdout 只给数据**，日志（`[INFO] [OK] [WARN] [ERROR]`）一律走 stderr。
 - **危险动作默认演练**：`batch`、`img prune`、`clean` 需要 `--apply` 才真执行。
 - **网络操作有界**：`push/pull/search/login` 受 `IMG_NET_TIMEOUT`（默认 60s）约束，超时 rc=124。
-- **Bash 3.2+** 兼容；改代码前读 `AGENTS.md`（待补）与 `docs/llms.txt`。
+- **Bash 3.2+** 兼容；改代码前读 `AGENTS.md` 与 `docs/llms.txt`。
+
+## 共享一份 shellkit（多工程组装）
+
+同族多个 toolbox 可以组装进同一个新工程，**只需要一份 shellkit**。
+查找链（先命中先用，见 `lib/find_shellkit.sh`）：
+
+1. `$SHELLKIT_DIR` —— 显式指定
+2. `<项目>/../vendor/shellkit` —— 组装根共享副本
+3. `<项目>/../shellkit` —— 开发时同级检出
+4. `<项目>/vendor/shellkit` —— 工程自带副本（独立发布 / 离线）
+5. `$IMG_HOME/vendor/shellkit` / `~/.local/share/shellkit` / `/usr/local/share/shellkit`
+
+组装布局：
+
+```
+newproject/
+  vendor/shellkit/      ← 全局只留这一份
+  imgtoolbox/           ← 可以剥掉自带的 vendor/
+  k8stoolbox/
+  ...
+```
+
+同一 bash 进程里 source 多个工程的 `bootstrap.sh` 是安全的：`load_shellkit`
+有加载守卫，第二次不会再 source shellkit，也就不会冲掉先注册的子命令。
 
 ## 开发
 

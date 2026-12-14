@@ -25,13 +25,11 @@ export IMG_HOME
 IMG_API_VERSION=1
 export IMG_API_VERSION
 
-# ---- 依赖：shellkit ----
-if [ -r "$IMG_ROOT/vendor/shellkit/lib/bootstrap.sh" ]; then
-  . "$IMG_ROOT/vendor/shellkit/lib/bootstrap.sh"
-elif [ -r "$IMG_HOME/vendor/shellkit/lib/bootstrap.sh" ]; then
-  . "$IMG_HOME/vendor/shellkit/lib/bootstrap.sh"
-else
-  printf '[ERROR] imgtoolbox: 找不到 vendor/shellkit（%s）\n' "$IMG_ROOT" >&2
+# ---- 依赖：shellkit（查找链 + 进程内只载一次，见 lib/find_shellkit.sh）----
+# shellcheck disable=SC1091
+. "$IMG_ROOT/lib/find_shellkit.sh"
+# shellcheck disable=SC1091
+if ! load_shellkit "$IMG_ROOT" "$IMG_HOME"; then
   return 3 2>/dev/null || exit 3
 fi
 

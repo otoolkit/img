@@ -9,7 +9,7 @@ cmd_version() {
   cli_opts "$@" || return $?
 
   __ver=$(tr -d '[:space:]' <"$IMG_HOME/VERSION" 2>/dev/null || echo "dev")
-  __lib=$(tr -d '[:space:]' <"$IMG_HOME/vendor/shellkit/VERSION" 2>/dev/null || echo "none")
+  __lib=$(tr -d '[:space:]' <"${SHELLKIT_ROOT:-$IMG_HOME/vendor/shellkit}/VERSION" 2>/dev/null || echo "none")
   __rt=$(img_rt)
 
   if [ -n "$__json" ]; then
