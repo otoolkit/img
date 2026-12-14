@@ -18,11 +18,11 @@ Docker/Podman/ctr **镜像管理工具箱**：镜像改名、导入导出、批�
 
 | 命令 | 作用 | 常用动作 |
 |---|---|---|
-| `img` | 镜像管理 | `list` `info` `rename` `rm` `prune` `pull` `push` `search`（`prune` 默认演练，`--apply` 才删） |
-| `io` | 导入导出 | `export` `import` `save` `load` |
-| `batch` | 批量操作（默认演练） | `rename` `push` `tag`（`--apply` 才执行） |
+| `img` | 镜像管理 | `list` `info` `rename` `rm` `prune` `pull` `push` `search` `history` `dangling`（`rename` 建新标签并移除旧标签；`rm` 显式指定即删；`prune` 默认演练，`--apply` 才删） |
+| `io` | 导入导出 | `export` `import` `save` `load`（`import` 可带目标 tag） |
+| `batch` | 批量操作（默认演练） | `rename`（旧标签移除） `push` `tag`（跳过已带 registry 前缀的引用；`--apply` 才执行） |
 | `reg` | 仓库管理 | `login` `logout` `push` `pull` `mirror` `list` |
-| `clean` | 清理（默认演练） | `dangling`（`--apply` 才删） |
+| `clean` | 清理（默认演练） | `dangling` `unused` `volumes` `all`（演练会给预览清单；`--apply` 才删） |
 | `cheat` | 离线速查卡 | `all` `img` `io` `batch` `reg` |
 | `doctor` | 运行时/工具链自检 | |
 | `llms` | 打印 AI 参考文档 | |

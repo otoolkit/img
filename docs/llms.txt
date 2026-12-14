@@ -30,7 +30,7 @@
 ## 常见任务 → 命令
 
 - **列镜像 / 详情**：`imgtoolbox img list [过滤词]`；`imgtoolbox img info nginx:latest`（`-j` 机器可读）
-- **改名**：单个 `imgtoolbox img rename old:new reg.example.com/app:v1`；批量先演练 `imgtoolbox batch rename "old-" "new-"` 再 `--apply`
+- **改名**：单个 `imgtoolbox img rename old:new reg.example.com/app:v1`（建新标签并移除旧标签）；批量先演练 `imgtoolbox batch rename "old-" "new-"` 再 `--apply`（字面替换，`.`/`&` 不是正则）
 - **导入导出**：`imgtoolbox io export nginx:latest /tmp/n.tar` → `imgtoolbox io import /tmp/n.tar nginx:v1`
 - **清理悬空**：`imgtoolbox clean dangling`（演练）→ `--apply` 真删；或 `imgtoolbox img prune --apply`
 - **仓库**：`imgtoolbox reg list`；登录 `reg login`；推送 `reg push <image>`

@@ -25,7 +25,9 @@ cmd_clean() {
       ;;
     unused)
       if [ -z "$__apply" ]; then
-        log_warn "演练模式：加 --apply 清理未使用镜像"
+        log_warn "演练模式：以下未被任何容器引用的镜像将被清理"
+        img_unused_images
+        log_warn "加 --apply 真正执行"
         return 0
       fi
       clean_unused
@@ -33,7 +35,9 @@ cmd_clean() {
       ;;
     volumes)
       if [ -z "$__apply" ]; then
-        log_warn "演练模式：加 --apply 清理未使用卷"
+        log_warn "演练模式：以下未被任何容器引用的卷将被清理"
+        img_dangling_volumes
+        log_warn "加 --apply 真正执行"
         return 0
       fi
       clean_volumes
@@ -41,7 +45,10 @@ cmd_clean() {
       ;;
     all)
       if [ -z "$__apply" ]; then
-        log_warn "演练模式：加 --apply 清理全部"
+        log_warn "演练模式：将清理悬空镜像 + 未使用卷（不含 unused 镜像）"
+        img_dangling
+        img_dangling_volumes
+        log_warn "加 --apply 真正执行"
         return 0
       fi
       clean_dangling
@@ -64,9 +71,9 @@ imgtoolbox clean — 清理（默认演练，--apply 才执行）
 
 动作:
   dangling   清理悬空镜像
-  unused     清理未使用镜像（谨慎）
+  unused     清理未使用镜像（没有任何容器引用；谨慎）
   volumes    清理未使用卷
-  all        清理全部
+  all        清理悬空镜像 + 未使用卷（不含 unused 镜像）
 
 示例:
   imgtoolbox clean dangling

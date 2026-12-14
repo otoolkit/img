@@ -15,8 +15,8 @@ cmd_cheat() {
 imgtoolbox img list                        # 列出镜像
 imgtoolbox img list nginx                  # 过滤
 imgtoolbox img info nginx:latest           # 详情
-imgtoolbox img rename old:new registry.com/app:v1  # 改名
-imgtoolbox img rm old:tag                  # 删除
+imgtoolbox img rename old:new registry.com/app:v1  # 改名（旧标签移除）
+imgtoolbox img rm old:tag                  # 删除（显式指定即删）
 imgtoolbox img dangling                    # 悬空镜像
 
 ## 导入导出
@@ -24,7 +24,7 @@ imgtoolbox io export nginx:latest /tmp/nginx.tar     # 导出
 imgtoolbox io import /tmp/nginx.tar nginx:v1         # 导入
 
 ## 批量操作
-imgtoolbox batch rename "old-" "new-" --apply        # 批量改名
+imgtoolbox batch rename "old-" "new-" --apply        # 批量改名（旧标签移除）
 imgtoolbox batch push registry.example.com --apply   # 批量推送
 imgtoolbox batch tag registry.example.com --apply    # 批量打标
 
