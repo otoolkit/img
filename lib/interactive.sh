@@ -10,12 +10,17 @@ itb_interactive() {
 
   app_conf_load || true
 
-  local __choice=""
+  local __choice="" __rc=0
   while :; do
     _itb_banner
     _itb_menu_main
-    if ! ask_choice __choice "请选择" "$(_itb_main_choices)" "q" ""; then
-      return 0
+    # EOF/输入流关闭要透传非 0（issue#4）：shellkit 已打 [ERROR]，
+    # 退出码就不能是 0——脚本要能分辨「用户按 q」和「输入流断了」。
+    # 注意不能写 `if ! ask…; then return 0`（`!` 后 $? 恒为 0）。
+    __rc=0
+    ask_choice __choice "请选择" "$(_itb_main_choices)" "q" "" || __rc=$?
+    if [ "$__rc" -ne 0 ]; then
+      return "$__rc"
     fi
     case "$__choice" in
       q | Q) log_info "再见"; return 0 ;;
@@ -92,8 +97,11 @@ _itb_menu_group() {
     done < <(itb_cmd_list "$__group")
     printf '  %s\n' "b) 返回"
 
-    if ! ask_choice __choice "请选择" "${__names#|}|b|q" "b" ""; then
-      return 0
+    # 子菜单 EOF 同样透传（issue#4）：回主菜单后由主菜单的 EOF 以非 0 收场
+    __rc=0
+    ask_choice __choice "请选择" "${__names#|}|b|q" "b" "" || __rc=$?
+    if [ "$__rc" -ne 0 ]; then
+      return "$__rc"
     fi
     case "$__choice" in
       b | B) return 0 ;;
@@ -124,9 +132,8 @@ _itb_run_interactive() {
   printf '  风险: %s\n' "$__risk"
   printf '  ──────────────────────────────────────\n'
 
-  if ! ask __args "参数（回车=默认）" "" ""; then
-    return 0
-  fi
+  # EOF 透传非 0（issue#4）——不能把「输入流断了」当成正常返回
+  ask __args "参数（回车=默认）" "" "" || return $?
 
   case "$__risk" in
     high)
