@@ -45,16 +45,9 @@ img_need_rt() {
 }
 
 # img_cmd —— 统一入口跑运行时命令
-# 自动加 --insecure-registry 等参数（如果配置了）
+# 注意：不走 shellkit 的 run（镜像操作需要完整 stdout，不能被日志混入）
 img_cmd() {
   img_need_rt || return $?
-  local __extra=""
-  # podman/docker 的 registry 换源
-  __extra=$(conf_get_any IMG_REGISTRY_MIRROR "")
-  if [ -n "$__extra" ] && [ "$IMG_RT" = "docker" ]; then
-    # docker 的 mirror 在 daemon.json 配置，命令行无法传
-    :
-  fi
   "$IMG_RT_CMD" "$@"
 }
 
@@ -96,7 +89,7 @@ img_list_json() {
       esac
     fi
     [ -n "$__items" ] && __items="$__items,"
-    __items="$__items{\"repository\":\"$(img_json_escape "$__repo")\",\"tag\":\"$(img_json_escape "$__tag")\",\"id\":\"$(img_json_escape "$__id")\",\"size\":\"$(img_json_escape "$__size")\"}"
+    __items="$__items{\"repository\":$(net_escape_json "$__repo"),\"tag\":$(net_escape_json "$__tag"),\"id\":$(net_escape_json "$__id"),\"size\":$(net_escape_json "$__size")}"
   done < <(img_cmd images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}" 2>/dev/null)
   printf '{"runtime":"%s","images":[%s]}\n' "$IMG_RT" "$__items"
   return 0
@@ -166,6 +159,8 @@ img_export() {
     return "$SK_USAGE"
   fi
   log_info "导出 $__img → $__out"
+  # 导出失败时清理残留的不完整文件
+  trap_push "rm -f '$__out'"
   if img_cmd save -o "$__out" "$__img"; then
     local __size=""
     __size=$(wc -c <"$__out" | tr -d ' ')
@@ -368,7 +363,8 @@ reg_push() {
     return "$SK_USAGE"
   fi
   log_info "推送: $__img"
-  img_cmd push "$__img"
+  # 网络操作，失败重试 3 次
+  retry 3 img_cmd push "$__img"
 }
 
 # reg_pull IMAGE —— 拉取镜像
@@ -380,7 +376,8 @@ reg_pull() {
     return "$SK_USAGE"
   fi
   log_info "拉取: $__img"
-  img_cmd pull "$__img"
+  # 网络操作，失败重试 3 次
+  retry 3 img_cmd pull "$__img"
 }
 
 # reg_mirror [ACTION] [URL] —— 仓库镜像/换源
@@ -530,16 +527,6 @@ img_push() {
 img_dangling() {
   img_need_rt || return $?
   img_cmd images -f "dangling=true" 2>/dev/null
-}
-
-# img_json_escape TEXT —— JSON 字符串转义（不带引号，供拼 JSON 用）
-img_json_escape() {
-  local __text=${1:-} __escaped=""
-  __escaped=$(net_escape_json "$__text" 2>/dev/null) || __escaped="\"$__text\""
-  # net_escape_json 自带引号，去掉
-  __escaped=${__escaped#\"}
-  __escaped=${__escaped%\"}
-  printf '%s' "$__escaped"
 }
 
 # img_count_lines —— stdin 行数
