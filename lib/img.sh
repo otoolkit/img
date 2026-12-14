@@ -46,8 +46,57 @@ img_need_rt() {
 
 # img_cmd —— 统一入口跑运行时命令
 # 注意：不走 shellkit 的 run（镜像操作需要完整 stdout，不能被日志混入）
+# itb_timeout SECS CMD... —— 给命令加硬超时；超时杀掉并返回 124
+# 优先 timeout(1)/gtimeout（Linux 有），macOS 默认没有 → bash 看门狗兜底（issue#5）
+itb_timeout() {
+  local __secs=${1:-60} __rc=0 __pid __wd __flag
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$__secs" "$@"
+    return $?
+  fi
+  if command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$__secs" "$@"
+    return $?
+  fi
+  "$@" &
+  __pid=$!
+  __flag="${TMPDIR:-/tmp}/itb-timeout-$$"
+  ( sleep "$__secs"; : >"$__flag"; kill -9 "$__pid" 2>/dev/null ) &
+  __wd=$!
+  wait "$__pid" 2>/dev/null || __rc=$?
+  kill "$__wd" 2>/dev/null || true
+  wait "$__wd" 2>/dev/null || true
+  if [ -f "$__flag" ]; then
+    rm -f "$__flag"
+    return 124
+  fi
+  return "$__rc"
+}
+
 img_cmd() {
   img_need_rt || return $?
+  # --verbose 时把每次运行时调用打到**入口 stderr**（fd9，见 lib/app.sh）：
+  # 调用点的 2>/dev/null、>file 2>&1 只影响 fd2，既不会吞掉 debug、
+  # 也不会把 [DEBUG] 行写进产物（issue#3，同 k8stoolbox#2 方案）
+  if [ -n "${IMG_DEBUG_FD:-}" ]; then
+    log_debug "$IMG_RT_CMD $*" 2>&"$IMG_DEBUG_FD"
+  else
+    log_debug "$IMG_RT_CMD $*"
+  fi
+  # 网络类操作必须有界（issue#5）：网络黑洞时 docker push/pull 会永久挂起，
+  # 离线工具箱的网络路径更要给明确超时与报错
+  case "${1:-}" in
+    push | pull | search | login)
+      local __net_t="" __rc=0
+      __net_t=$(conf_get_any IMG_NET_TIMEOUT 60)
+      itb_timeout "$__net_t" "$IMG_RT_CMD" "$@" || __rc=$?
+      if [ "$__rc" -eq 124 ]; then
+        log_error "网络操作超时（${__net_t}s）: $IMG_RT_CMD $*"
+      fi
+      return "$__rc"
+      ;;
+  esac
   "$IMG_RT_CMD" "$@"
 }
 
@@ -199,7 +248,9 @@ img_import() {
 # PATTERN: grep 正则匹配镜像名
 # REPLACE: 替换字符串
 batch_rename() {
-  local __pattern=${1:-} __replace=${2:-} __dry=${3:-}
+  # 第三参是 __apply（调用方传 "$__apply"）：非空才执行——
+  # 原先命名成 __dry 导致条件整个反过来（issue#1）
+  local __pattern=${1:-} __replace=${2:-} __apply=${3:-}
   img_need_rt || return $?
   if [ -z "$__pattern" ] || [ -z "$__replace" ]; then
     log_error "用法: imgtoolbox batch rename <pattern> <replace> [--apply]"
@@ -210,29 +261,39 @@ batch_rename() {
   printf '  模式: %s\n' "$__pattern"
   printf '  替换: %s\n\n' "$__replace"
 
-  local __line="" __n=0 __renamed=0
+  local __line="" __n=0 __renamed=0 __failed=0
   while IFS= read -r __line || [ -n "$__line" ]; do
     [ -z "$__line" ] && continue
     case "$__line" in REPOSITORY*) continue ;; esac
-    local __repo __tag __new
-    __repo=$(printf '%s\n' "$__line" | awk '{print $1}')
-    __tag=$(printf '%s\n' "$__line" | awk '{print $2}')
-    case "$__repo" in
+    # 输入是 "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}"：第一列已是完整 repo:tag，
+    # 再拼第二列（镜像 ID）会造出 repo:tag:ID 畸形引用（issue#1）
+    local __ref __new
+    __ref=$(printf '%s\n' "$__line" | awk '{print $1}')
+    case "$__ref" in
       *"$__pattern"*)
-        __new=$(printf '%s' "$__repo" | sed "s|$__pattern|$__replace|g")
+        __new=$(printf '%s' "$__ref" | sed "s|$__pattern|$__replace|g")
         __n=$((__n + 1))
-        if [ -z "$__dry" ]; then
-          log_info "改名: $__repo:$__tag → $__new:$__tag"
-          img_cmd tag "$__repo:$__tag" "$__new:$__tag" 2>/dev/null && __renamed=$((__renamed + 1))
+        if [ -n "$__apply" ]; then
+          if img_cmd tag "$__ref" "$__new"; then
+            __renamed=$((__renamed + 1))
+            log_info "改名: $__ref → $__new"
+          else
+            __failed=$((__failed + 1))
+            log_error "改名失败: $__ref → $__new"
+          fi
         else
-          printf '  [dry-run] %s:%s → %s:%s\n' "$__repo" "$__tag" "$__new" "$__tag"
+          printf '  [dry-run] %s → %s\n' "$__ref" "$__new"
         fi
         ;;
     esac
   done < <(img_cmd images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}" 2>/dev/null)
 
   printf '\n'
-  if [ -z "$__dry" ]; then
+  if [ -n "$__apply" ]; then
+    if [ "$__failed" -gt 0 ]; then
+      log_error "批量改名失败 $__failed/$__n 个（成功 $__renamed）"
+      return "$SK_ERR"
+    fi
     log_ok "批量改名完成: $__renamed 个镜像"
   else
     log_ok "演练完成: 命中 $__n 个镜像（加 --apply 执行）"
@@ -243,7 +304,7 @@ batch_rename() {
 # batch_push PREFIX —— 批量推送到仓库
 # PREFIX: 目标仓库前缀（如 registry.example.com）
 batch_push() {
-  local __prefix=${1:-} __dry=${2:-} __n=0 __pushed=0
+  local __prefix=${1:-} __apply=${2:-} __n=0 __pushed=0 __failed=0
   img_need_rt || return $?
   if [ -z "$__prefix" ]; then
     log_error "用法: imgtoolbox batch push <registry-prefix> [--apply]"
@@ -257,9 +318,10 @@ batch_push() {
   while IFS= read -r __line || [ -n "$__line" ]; do
     [ -z "$__line" ] && continue
     case "$__line" in REPOSITORY*) continue ;; esac
-    local __repo __tag __target
-    __repo=$(printf '%s\n' "$__line" | awk '{print $1}')
-    __tag=$(printf '%s\n' "$__line" | awk '{print $2}')
+    # 第一列已是 repo:tag（issue#1：字段错位 + __apply/__dry 反接）
+    local __ref __repo __target
+    __ref=$(printf '%s\n' "$__line" | awk '{print $1}')
+    __repo=${__ref%:*}
     # 只推本地镜像（不含 registry 前缀的）
     case "$__repo" in
       */*)
@@ -268,19 +330,27 @@ batch_push() {
         esac
         ;;
     esac
-    __target="$__prefix/$__repo:$__tag"
+    __target="$__prefix/$__ref"
     __n=$((__n + 1))
-    if [ -z "$__dry" ]; then
-      log_info "推送: $__repo:$__tag → $__target"
-      img_cmd tag "$__repo:$__tag" "$__target" 2>/dev/null
-      img_cmd push "$__target" 2>/dev/null && __pushed=$((__pushed + 1))
+    if [ -n "$__apply" ]; then
+      if img_cmd tag "$__ref" "$__target" && img_cmd push "$__target"; then
+        __pushed=$((__pushed + 1))
+        log_info "推送: $__ref → $__target"
+      else
+        __failed=$((__failed + 1))
+        log_error "推送失败: $__ref → $__target"
+      fi
     else
-      printf '  [dry-run] %s:%s → %s\n' "$__repo" "$__tag" "$__target"
+      printf '  [dry-run] %s → %s\n' "$__ref" "$__target"
     fi
   done < <(img_cmd images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}" 2>/dev/null)
 
   printf '\n'
-  if [ -z "$__dry" ]; then
+  if [ -n "$__apply" ]; then
+    if [ "$__failed" -gt 0 ]; then
+      log_error "批量推送失败 $__failed/$__n 个（成功 $__pushed）"
+      return "$SK_ERR"
+    fi
     log_ok "批量推送完成: $__pushed/$__n"
   else
     log_ok "演练完成: 命中 $__n 个镜像（加 --apply 执行）"
@@ -290,7 +360,7 @@ batch_push() {
 
 # batch_tag PREFIX —— 批量打标签
 batch_tag() {
-  local __prefix=${1:-} __dry=${2:-} __n=0 __tagged=0
+  local __prefix=${1:-} __apply=${2:-} __n=0 __tagged=0 __failed=0
   img_need_rt || return $?
   if [ -z "$__prefix" ]; then
     log_error "用法: imgtoolbox batch tag <registry-prefix> [--apply]"
@@ -304,20 +374,29 @@ batch_tag() {
   while IFS= read -r __line || [ -n "$__line" ]; do
     [ -z "$__line" ] && continue
     case "$__line" in REPOSITORY*) continue ;; esac
-    local __repo __tag __target
-    __repo=$(printf '%s\n' "$__line" | awk '{print $1}')
-    __tag=$(printf '%s\n' "$__line" | awk '{print $2}')
-    __target="$__prefix/$__repo:$__tag"
+    # 第一列已是 repo:tag（issue#1：字段错位 + __apply/__dry 反接）
+    local __ref __target
+    __ref=$(printf '%s\n' "$__line" | awk '{print $1}')
+    __target="$__prefix/$__ref"
     __n=$((__n + 1))
-    if [ -z "$__dry" ]; then
-      img_cmd tag "$__repo:$__tag" "$__target" 2>/dev/null && __tagged=$((__tagged + 1))
+    if [ -n "$__apply" ]; then
+      if img_cmd tag "$__ref" "$__target"; then
+        __tagged=$((__tagged + 1))
+      else
+        __failed=$((__failed + 1))
+        log_error "打标失败: $__ref → $__target"
+      fi
     else
-      printf '  [dry-run] %s:%s → %s\n' "$__repo" "$__tag" "$__target"
+      printf '  [dry-run] %s → %s\n' "$__ref" "$__target"
     fi
   done < <(img_cmd images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}" 2>/dev/null)
 
   printf '\n'
-  if [ -z "$__dry" ]; then
+  if [ -n "$__apply" ]; then
+    if [ "$__failed" -gt 0 ]; then
+      log_error "批量打标签失败 $__failed/$__n 个（成功 $__tagged）"
+      return "$SK_ERR"
+    fi
     log_ok "批量打标签完成: $__tagged/$__n"
   else
     log_ok "演练完成: 命中 $__n 个镜像（加 --apply 执行）"
