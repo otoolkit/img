@@ -3,9 +3,10 @@
 # img —— 镜像管理
 
 cmd_img() {
-  local __action="" __img="" __src="" __dst="" __json=""
+  local __action="" __img="" __src="" __dst="" __json="" __apply=""
   cli_opt_init
   cli_opt __json --json -j
+  cli_opt __apply --apply
   cli_opts "$@" || return $?
   app_conf_load || return $?
   img_detect_runtime || return $?
@@ -37,6 +38,12 @@ cmd_img() {
       return $?
       ;;
     prune)
+      # 与 clean dangling 同能力同默认（issue#6）：默认演练，--apply 才真删
+      if [ -z "$__apply" ]; then
+        log_warn "演练模式：以下悬空镜像将被清理；加 --apply 才真删"
+        img_dangling || true
+        return 0
+      fi
       img_prune
       return $?
       ;;
@@ -79,7 +86,7 @@ imgtoolbox img — 镜像管理
   info       镜像详情
   rename     镜像改名/打标签（rename <src> <dst>）
   rm         删除镜像
-  prune      清理悬空镜像
+  prune      清理悬空镜像（默认演练，--apply 才删）
   pull       拉取镜像
   push       推送镜像
   search     搜索镜像
@@ -98,5 +105,5 @@ imgtoolbox img — 镜像管理
 HEOF
 }
 
-itb_cmd img "镜像管理（list/info/rename/rm/prune/pull/push）" "img <动作> [参数]" \
+itb_cmd img "镜像管理（list/info/rename/rm/prune/pull/push）" "img <动作> [参数] [--apply]" \
   --group "镜像管理" --requires "docker" --risk medium
