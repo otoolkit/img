@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+#
+# imgtoolbox 入口
+set -euo pipefail
+
+__self=${BASH_SOURCE[0]}
+while [ -L "$__self" ]; do
+  __linkdir=$(cd -P "$(dirname "$__self")" &>/dev/null && pwd)
+  __self=$(readlink "$__self")
+  case "$__self" in
+    /*) ;;
+    *) __self="$__linkdir/$__self" ;;
+  esac
+done
+APP_ROOT="$(cd -P "$(dirname "$__self")/.." &>/dev/null && pwd)"
+export APP_ROOT
+
+. "$APP_ROOT/lib/bootstrap.sh"
+. "$APP_ROOT/lib/app.sh"
+
+SK_PROG=imgtoolbox
+export SK_PROG
+
+SK_VERSION=$(tr -d '[:space:]' <"$APP_ROOT/VERSION" 2>/dev/null || printf 'dev')
+export SK_VERSION
+
+case "${1:-}" in
+  --completion)
+    shift
+    cli_completion_script "${1:-bash}" || exit "$?"
+    exit 0
+    ;;
+esac
+
+case "${1:-}" in
+  '' | --interactive | -i)
+    . "$APP_ROOT/lib/interactive.sh"
+    itb_interactive
+    exit $?
+    ;;
+esac
+
+cli_run "$@"
