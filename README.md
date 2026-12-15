@@ -71,6 +71,27 @@ newproject/
 同一 bash 进程里 source 多个工程的 `bootstrap.sh` 是安全的：`load_shellkit`
 有加载守卫，第二次不会再 source shellkit，也就不会冲掉先注册的子命令。
 
+## 组合复用（借同族其它 toolbox）
+
+`use_toolbox` 是借同族其它 toolbox 能力的标准入口（`lib/find_shellkit.sh` 里，
+四个 toolbox 通用）：
+
+```bash
+. /path/to/imgtoolbox/lib/bootstrap.sh       # 先装好 shellkit 与 img_*
+use_toolbox linuxtoolbox "$PWD" || exit $?   # 借来 lin_*
+use_toolbox k8stoolbox "$PWD" || exit $?     # 借来 k8s_*
+img_list && lin_need_tools tar               # 多套 API 同时可用
+```
+
+解析顺序：`../<NAME>` → `vendor/<NAME>` → `~/.local/share/<NAME>` → `/usr/local/share/<NAME>`。
+只 source 目标的 `lib/bootstrap.sh`（基础层，不带它的命令与界面）；
+shellkit 只用调用方已加载的那一份 —— 目标自带的 `vendor/shellkit` **不会被引用**。
+同一 NAME 一个进程只加载一次（记在 `SK_TOOLBOX_LOADED`），出参 `TOOLBOX_ROOT`。
+退出码：0 成功（含已借过）/ 2 借不到 / 3 找不到。
+
+同级检出、上面的组装布局都在第一级 `../<NAME>` 命中；独立安装走
+`~/.local/share/<NAME>`。
+
 ## 开发
 
 ```bash

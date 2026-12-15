@@ -51,3 +51,10 @@ shellkit 落点由 `lib/find_shellkit.sh` 查找（先命中先用）：
 `<项目>/../shellkit`（同级检出）→ `<项目>/vendor/shellkit`（自带）→
 用户 / 系统安装。同族多个 toolbox 组装进一个新工程时只留一份 shellkit；
 同一 bash 进程里 source 多个 bootstrap 是安全的（`load_shellkit` 只载一次）。
+
+## 组合复用（借同族其它 toolbox）
+
+`use_toolbox <NAME> [BASE]`（在 `lib/find_shellkit.sh`）借用同族其它 toolbox 的
+API：source 自己的 `lib/bootstrap.sh` 后 `use_toolbox linuxtoolbox "$PWD"` 拿到
+`lin_*`、`use_toolbox k8stoolbox "$PWD"` 拿到 `k8s_*`。只 source 目标的
+`lib/bootstrap.sh`，它自带的 `vendor/shellkit` 不会被引用。
