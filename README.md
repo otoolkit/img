@@ -1,6 +1,17 @@
 # imgToolbox
 
+[![CI](https://github.com/yi-nology/imgtoolbox/actions/workflows/ci.yml/badge.svg)](https://github.com/yi-nology/imgtoolbox/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/yi-nology/imgtoolbox)](https://github.com/yi-nology/imgtoolbox/releases)
+[![Pages](https://img.shields.io/badge/🌐-使用网站-yi--nology.github.io/imgtoolbox-3fb950)](https://yi-nology.github.io/imgtoolbox/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/yi-nology/imgtoolbox/blob/main/LICENSE)
+[![Bash](https://img.shields.io/badge/bash-3.2%2B-4EAA25)](https://github.com/yi-nology/shellkit)
+[![shellkit](https://img.shields.io/badge/built%20on-shellkit-8A8A8A)](https://github.com/yi-nology/shellkit)
+
 Docker/Podman/ctr **镜像管理工具箱**：镜像改名、导入导出、批量改名/推送/打标、仓库登录/换源、清理。基于 [shellkit](https://github.com/yi-nology/shellkit)，Bash 3.2+，离线可用。
+
+**同族四件套**（同一套 shellkit 架构的离线运维工具，覆盖集群 / 主机 / 虚拟机 / 镜像）：
+
+[K8sToolbox](https://yi-nology.github.io/k8stoolbox/)（K8s 集群） · [LinuxToolbox](https://yi-nology.github.io/linuxtoolbox/)（Linux 主机） · [vmToolbox](https://yi-nology.github.io/vmtoolbox/)（虚拟机） · **[imgToolbox](https://yi-nology.github.io/imgtoolbox/)**（容器镜像 · 当前）
 
 - 站点：https://yi-nology.github.io/imgtoolbox/
 - AI 参考：`./bin/imgtoolbox llms`（同 `docs/llms.txt`）
@@ -66,3 +77,7 @@ newproject/
 make test    # tests/run.sh：断言式回归测试
 make lint    # shellcheck（装了才跑）
 ```
+
+## 许可
+
+Apache-2.0，见 [LICENSE](LICENSE)。© 2026 yi-nology · 把复杂运维变简单。

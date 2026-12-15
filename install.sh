@@ -238,7 +238,7 @@ for _d in bin lib commands ext plugins vendor tests docs; do
     cp -R "$STAGE/$_d" "$PREFIX/"
   fi
 done
-for _f in Makefile README.md AGENTS.md VERSION config.example \
+for _f in Makefile README.md AGENTS.md VERSION LICENSE config.example \
   .shellcheckrc .shellkit-manifest; do
   if [ -f "$STAGE/$_f" ]; then
     cp "$STAGE/$_f" "$PREFIX/"
