@@ -1,7 +1,7 @@
 # imgToolbox llms.txt
 
 > Docker/Podman/ctr 镜像管理工具箱（Bash 3.2+，基于 shellkit），离线可用：改名、导入导出、批量改名/推送/打标、仓库管理、清理。
-> 本地入口 `./bin/imgtoolbox`；本文件的本地副本 `./bin/imgtoolbox llms`；站点 https://yi-nology.github.io/imgtoolbox/ ；源码 https://github.com/yi-nology/imgtoolbox
+> 本地入口 `./bin/imgtoolbox`；本文件的本地副本 `./bin/imgtoolbox llms`；站点 https://yi-nology.github.io/imgtoolbox/ ；源码 https://github.com/otoolkit/imgtoolbox
 
 ## 给 AI 使用者的核心约定（先读这段）
 
