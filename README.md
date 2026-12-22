@@ -1,19 +1,21 @@
 # imgToolbox
 
+[![OToolkit 官网](https://img.shields.io/badge/🌐-OToolkit%20官网-0d7a5f)](https://otoolkit.github.io/)
+
 [![CI](https://github.com/otoolkit/img/actions/workflows/ci.yml/badge.svg)](https://github.com/otoolkit/img/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/otoolkit/img)](https://github.com/otoolkit/img/releases)
-[![Pages](https://img.shields.io/badge/🌐-使用网站-yi--nology.github.io/imgtoolbox-3fb950)](https://yi-nology.github.io/imgtoolbox/)
+[![Pages](https://img.shields.io/badge/🌐-使用网站-otoolkit.github.io/img-3fb950)](https://otoolkit.github.io/img/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/otoolkit/img/blob/main/LICENSE)
 [![Bash](https://img.shields.io/badge/bash-3.2%2B-4EAA25)](https://github.com/yi-nology/shellkit)
 [![shellkit](https://img.shields.io/badge/built%20on-shellkit-8A8A8A)](https://github.com/yi-nology/shellkit)
 
 Docker/Podman/ctr **镜像管理工具箱**：镜像改名、导入导出、批量改名/推送/打标、仓库登录/换源、清理。基于 [shellkit](https://github.com/yi-nology/shellkit)，Bash 3.2+，离线可用。
 
-**同族四件套**（同一套 shellkit 架构的离线运维工具，覆盖集群 / 主机 / 虚拟机 / 镜像）：
+**OToolkit 家族**（同一套 ShellKit 架构的离线运维工具，覆盖操作系统 / 集群 / 虚拟机 / 镜像 / 数据库 / 中间件 / 可观测性）：
 
-[K8sToolbox](https://yi-nology.github.io/k8stoolbox/)（K8s 集群） · [LinuxToolbox](https://yi-nology.github.io/linuxtoolbox/)（Linux 主机） · [vmToolbox](https://yi-nology.github.io/vmtoolbox/)（虚拟机） · **[imgToolbox](https://yi-nology.github.io/imgtoolbox/)**（容器镜像 · 当前）
+[统一官网](https://otoolkit.github.io/) · [K8sToolbox](https://otoolkit.github.io/k8s/) · [LinuxToolbox](https://otoolkit.github.io/linux/) · [vmToolbox](https://otoolkit.github.io/vm/) · [imgToolbox](https://otoolkit.github.io/img/)
 
-- 站点：https://yi-nology.github.io/imgtoolbox/
+- 站点：https://otoolkit.github.io/img/
 - AI 参考：`./bin/imgtoolbox llms`（同 `docs/llms.txt`）
 
 ## 快速开始
