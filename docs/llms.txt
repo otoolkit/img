@@ -62,6 +62,7 @@ API：source 自己的 `lib/bootstrap.sh` 后 `use_toolbox linuxtoolbox "$PWD"` 
 ## 家族入口
 
 - 工具箱矩阵：https://otoolkit.github.io/toolboxes/
-- AI 使用指南：https://otoolkit.github.io/ai-guide/
+- 离线使用指南：https://otoolkit.github.io/usage/（交互菜单 / --help / cheat，无需 AI 与联网）
+- AI 使用指南（可选）：https://otoolkit.github.io/ai-guide/
 - 站点总览 AI 参考：https://otoolkit.github.io/llms.txt
 - 家族官网：https://otoolkit.github.io/
