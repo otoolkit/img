@@ -1,9 +1,9 @@
 # imgToolbox
 
-[![CI](https://github.com/otoolkit/imgtoolbox/actions/workflows/ci.yml/badge.svg)](https://github.com/otoolkit/imgtoolbox/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/otoolkit/imgtoolbox)](https://github.com/otoolkit/imgtoolbox/releases)
+[![CI](https://github.com/otoolkit/img/actions/workflows/ci.yml/badge.svg)](https://github.com/otoolkit/img/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/otoolkit/img)](https://github.com/otoolkit/img/releases)
 [![Pages](https://img.shields.io/badge/🌐-使用网站-yi--nology.github.io/imgtoolbox-3fb950)](https://yi-nology.github.io/imgtoolbox/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/otoolkit/imgtoolbox/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/otoolkit/img/blob/main/LICENSE)
 [![Bash](https://img.shields.io/badge/bash-3.2%2B-4EAA25)](https://github.com/yi-nology/shellkit)
 [![shellkit](https://img.shields.io/badge/built%20on-shellkit-8A8A8A)](https://github.com/yi-nology/shellkit)
 

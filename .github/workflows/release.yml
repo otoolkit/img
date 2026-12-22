@@ -88,7 +88,7 @@ jobs:
           ### 文档
 
           - 使用网站: https://yi-nology.github.io/imgtoolbox/
-          - 源码: https://github.com/otoolkit/imgtoolbox
+          - 源码: https://github.com/otoolkit/img
           " \
             "dist/imgtoolbox-$VER.tar.gz" \
             "dist/SHA256SUMS"
