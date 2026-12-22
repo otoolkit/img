@@ -58,3 +58,10 @@ shellkit 落点由 `lib/find_shellkit.sh` 查找（先命中先用）：
 API：source 自己的 `lib/bootstrap.sh` 后 `use_toolbox linuxtoolbox "$PWD"` 拿到
 `lin_*`、`use_toolbox k8stoolbox "$PWD"` 拿到 `k8s_*`。只 source 目标的
 `lib/bootstrap.sh`，它自带的 `vendor/shellkit` 不会被引用。
+
+## 家族入口
+
+- 工具箱矩阵：https://otoolkit.github.io/toolboxes/
+- AI 使用指南：https://otoolkit.github.io/ai-guide/
+- 站点总览 AI 参考：https://otoolkit.github.io/llms.txt
+- 家族官网：https://otoolkit.github.io/
