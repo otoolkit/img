@@ -31,6 +31,7 @@ imgtoolbox version — 版本信息
 
 用法:
   imgtoolbox version [--json]
+退出码: 0 成功 / 1 一般错误（批量含部分失败） / 2 用法错 / 3 前置不满足 / 124 网络超时
 HEOF
 }
 

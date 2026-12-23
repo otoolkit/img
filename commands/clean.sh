@@ -78,6 +78,7 @@ imgtoolbox clean — 清理（默认演练，--apply 才执行）
 示例:
   imgtoolbox clean dangling
   imgtoolbox clean dangling --apply
+退出码: 0 成功 / 1 一般错误（批量含部分失败） / 2 用法错 / 3 前置不满足 / 124 网络超时
 HEOF
 }
 

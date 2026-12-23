@@ -52,6 +52,7 @@ _itb_help_of() {
   __u=$(itb_cmd_get "$1" usage 2>/dev/null) || return 1
   __d=$(itb_cmd_get "$1" desc 2>/dev/null) || __d=""
   printf 'Usage: %s %s\n\n%s\n' "$SK_PROG" "${__u:-$1}" "$__d"
+  printf '\n%s\n' '退出码: 0 成功 / 1 一般错误（批量含部分失败） / 2 用法错 / 3 前置不满足 / 124 网络超时'
   return 0
 }
 

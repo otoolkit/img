@@ -322,7 +322,7 @@ batch_rename() {
   printf '\n'
   if [ -n "$__apply" ]; then
     if [ "$__failed" -gt 0 ]; then
-      log_error "批量改名失败 $__failed/$__n 个（成功 $__renamed）"
+      log_error "批量改名失败 $__failed/$__n 个（成功 ${__renamed}）"
       return "$SK_ERR"
     fi
     log_ok "批量改名完成: $__renamed 个镜像"
@@ -376,7 +376,7 @@ batch_push() {
   printf '\n'
   if [ -n "$__apply" ]; then
     if [ "$__failed" -gt 0 ]; then
-      log_error "批量推送失败 $__failed/$__n 个（成功 $__pushed）"
+      log_error "批量推送失败 $__failed/$__n 个（成功 ${__pushed}）"
       return "$SK_ERR"
     fi
     log_ok "批量推送完成: $__pushed/$__n"
@@ -427,7 +427,7 @@ batch_tag() {
   printf '\n'
   if [ -n "$__apply" ]; then
     if [ "$__failed" -gt 0 ]; then
-      log_error "批量打标签失败 $__failed/$__n 个（成功 $__tagged）"
+      log_error "批量打标签失败 $__failed/$__n 个（成功 ${__tagged}）"
       return "$SK_ERR"
     fi
     log_ok "批量打标签完成: $__tagged/$__n"
