@@ -102,6 +102,7 @@ imgtoolbox img — 镜像管理
   imgtoolbox img rename nginx:latest registry.example.com/nginx:v1  # 改名（旧标签移除）
   imgtoolbox img rm nginx:old            # 删除
   imgtoolbox img dangling                # 看悬空镜像
+退出码: 0 成功 / 1 一般错误（批量含部分失败） / 2 用法错 / 3 前置不满足 / 124 网络超时
 HEOF
 }
 

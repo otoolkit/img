@@ -46,6 +46,7 @@ imgtoolbox io — 镜像导入导出
 示例:
   imgtoolbox io export nginx:latest /tmp/nginx.tar
   imgtoolbox io import /tmp/nginx.tar nginx:v1
+退出码: 0 成功 / 1 一般错误（批量含部分失败） / 2 用法错 / 3 前置不满足 / 124 网络超时
 HEOF
 }
 

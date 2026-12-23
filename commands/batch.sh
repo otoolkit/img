@@ -57,6 +57,7 @@ imgtoolbox batch — 批量操作（默认演练，--apply 才执行）
   imgtoolbox batch rename "old-" "new-"
   imgtoolbox batch rename "old-" "new-" --apply
   imgtoolbox batch push registry.example.com --apply
+退出码: 0 成功 / 1 一般错误（批量含部分失败） / 2 用法错 / 3 前置不满足 / 124 网络超时
 HEOF
 }
 
