@@ -38,6 +38,7 @@ Docker/Podman/ctr **镜像管理工具箱**：镜像改名、导入导出、批�
 | `batch` | 批量操作（默认演练） | `rename`（旧标签移除） `push` `tag`（跳过已带 registry 前缀的引用；`--apply` 才执行） |
 | `reg` | 仓库管理 | `login` `logout` `push` `pull` `mirror` `list` |
 | `clean` | 清理（默认演练） | `dangling` `unused` `volumes` `all`（演练会给预览清单；`--apply` 才删） |
+| `related` | OToolkit 生态相关工具箱与联动提示 | `--json` |
 | `cheat` | 离线速查卡 | `all` `img` `io` `batch` `reg` |
 | `doctor` | 运行时/工具链自检 | |
 | `llms` | 打印 AI 参考文档 | |

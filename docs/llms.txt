@@ -13,7 +13,7 @@
 - **网络操作有界**：`push/pull/search/login` 统一走 `IMG_NET_TIMEOUT` 超时（默认 60 秒），超时 rc=124 并报 `[ERROR] 网络操作超时`。
 - **子命令帮助**：`imgtoolbox <cmd> -h` 或 `imgtoolbox help <cmd>` 打印单命令用法；`imgtoolbox --help` 打印全部命令。
 
-## 命令速览（9 个）
+## 命令速览（10 个）
 
 | 命令 | 动作 | 关键选项 | 风险 |
 |---|---|---|---|
@@ -25,6 +25,7 @@
 | `cheat` | `all` `img` `io` `batch` `reg` | — | low |
 | `doctor` | 运行时/工具链自检 | — | low |
 | `llms` | 打印本文件（AI 参考） | — | low |
+| `related` | OToolkit 生态相关工具箱与联动提示 | `--json` | low |
 | `version` | 版本信息 | — | low |
 
 ## 常见任务 → 命令
