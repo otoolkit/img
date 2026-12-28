@@ -10,16 +10,32 @@
 IMG_RT=""          # docker | podman | ctr | nerdctl
 IMG_RT_CMD=""      # 实际命令路径
 
+# img_runtime_usable RT CMD —— 运行时命令存在还不够，必须真的能连上守护进程/存储
+# （docker CLI 装着但 daemon 没起来时，旧逻辑会选中 docker 然后把失败吞成空列表）。
+img_runtime_usable() {
+  local __rt=${1:-} __cmd=${2:-} __rc=0
+  [ -n "$__rt" ] && [ -n "$__cmd" ] || return 1
+  case "$__rt" in
+    docker | podman | nerdctl) itb_timeout 5 "$__cmd" info >/dev/null 2>&1 || __rc=$? ;;
+    ctr) itb_timeout 5 "$__cmd" version >/dev/null 2>&1 || __rc=$? ;;
+    *) return 1 ;;
+  esac
+  [ "$__rc" -eq 0 ]
+}
+
 # img_detect_runtime —— 探测可用的容器运行时
 # @exitcode 0 找到（IMG_RT/IMG_RT_CMD 已设）
 # @exitcode 3 没有可用运行时
 img_detect_runtime() {
-  local __rt=""
+  local __rt="" __cmd=""
   for __rt in docker podman nerdctl ctr; do
     if os_has_cmd "$__rt"; then
-      IMG_RT="$__rt"
-      IMG_RT_CMD=$(command -v "$__rt")
-      return 0
+      __cmd=$(command -v "$__rt")
+      if img_runtime_usable "$__rt" "$__cmd"; then
+        IMG_RT="$__rt"
+        IMG_RT_CMD="$__cmd"
+        return 0
+      fi
     fi
   done
   return "$SK_PRECOND"
@@ -115,8 +131,13 @@ img_list() {
 
 # img_list_json [FILTER] —— 机器可读镜像列表
 img_list_json() {
-  local __filter=${1:-} __line="" __items=""
+  local __filter=${1:-} __line="" __items="" __raw="" __rc=0
   img_need_rt || return $?
+  __raw=$(img_cmd images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}" 2>/dev/null) || {
+    __rc=$?
+    log_error "读取镜像列表失败（运行时: $IMG_RT，rc=$__rc）"
+    return "$__rc"
+  }
   while IFS= read -r __line || [ -n "$__line" ]; do
     [ -z "$__line" ] && continue
     case "$__line" in IMAGE*|REPOSITORY*) continue ;; esac
@@ -139,7 +160,7 @@ img_list_json() {
     fi
     [ -n "$__items" ] && __items="$__items,"
     __items="$__items{\"repository\":$(net_escape_json "$__repo"),\"tag\":$(net_escape_json "$__tag"),\"id\":$(net_escape_json "$__id"),\"size\":$(net_escape_json "$__size")}"
-  done < <(img_cmd images --format "{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}" 2>/dev/null)
+  done < <(printf '%s\n' "$__raw")
   printf '{"runtime":"%s","images":[%s]}\n' "$IMG_RT" "$__items"
   return 0
 }

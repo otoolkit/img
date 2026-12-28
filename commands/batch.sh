@@ -8,7 +8,7 @@ cmd_batch() {
   cli_opt __apply --apply -a
   cli_opts "$@" || return $?
   app_conf_load || return $?
-  img_detect_runtime || return $?
+  img_need_rt || return $?
 
   # 无参默认不再伪装成不存在的 "list"（issue#1 顺带）：直接打印用法
   __action=${SK_OPTS_LEFT[0]:-}

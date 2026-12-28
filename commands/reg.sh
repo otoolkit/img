@@ -7,7 +7,7 @@ cmd_reg() {
   cli_opt_init
   cli_opts "$@" || return $?
   app_conf_load || return $?
-  img_detect_runtime || return $?
+  img_need_rt || return $?
 
   __action=${SK_OPTS_LEFT[0]:-list}
 
